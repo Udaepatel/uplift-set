@@ -1,0 +1,5 @@
+seo-be/node_modules
+seo-be/prisma/migrations
+
+seo-fe/node_modules
+seo-fe/prisma/migrations

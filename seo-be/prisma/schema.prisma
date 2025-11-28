@@ -1,0 +1,1340 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String    @id @default(uuid())
+  username        String    @unique
+  email           String    @unique
+  business        Business?
+  clerkId         String    @unique
+  onboarding      Boolean   @default(false)
+  backlinkEnabled Boolean   @default(false)
+
+  // 🆕 NEW: Keyword generation status tracking
+  keywordGenerationStatus      String    @default("idle") // "idle", "pending", "processing", "completed", "failed"
+  keywordGenerationStartedAt   DateTime?
+  keywordGenerationCompletedAt DateTime?
+
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  businessId String?
+  Blog       Blog[]
+  BlogLinks  SitemapUrls?
+  Plan       Plan[]
+
+  WordPressintegration   WordPressintegration?
+  GoogleMyBusiness       GoogleMyBusiness?
+  Subscription           Subscription?
+  PublishingIntegrations PublishingIntegration[] @relation("PublishingIntegrations")
+  GuestPostPublishers    GuestPostPublisher[]
+  GuestPostCampaigns     GuestPostCampaign[]
+  GuestPostSubmissions   GuestPostSubmission[]
+}
+
+model Subscription {
+  id                String    @id @default(uuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId            String?
+  planName          String?
+  status            String
+  startDate         DateTime
+  currentPeriodEnd  DateTime?
+  cancelAtPeriodEnd Boolean   @default(false)
+  canceledAt        DateTime?
+  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime  @default(now())
+}
+
+enum KeywordType {
+  MUST_HAVE
+  NICE_TO_HAVE
+}
+
+model Keywords {
+  id          String      @id @default(uuid())
+  keyword     String
+  keywordType KeywordType
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  Business    Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId  String
+}
+
+model CompetitiveAdvantage {
+  id         String   @id @default(uuid())
+  advantage  String[]
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+}
+
+model Competitors {
+  id         String   @id @default(uuid())
+  name       String
+  url        String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+}
+
+model currentRanking {
+  id         String   @id @default(uuid())
+  website    String
+  ranking    String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  Business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String
+}
+
+model Business {
+  id                  String @id @default(uuid())
+  businessName        String @unique
+  businessType        String
+  businessDescription String
+  businessWebsiteUrl  String
+
+  // Geographic Information
+  businessAddress String?
+  businessCity    String?
+  businessState   String?
+  businessCountry String?
+  serviceArea     String? // local, regional, national, international
+
+  // Target Audience & Content Preferences
+  targetAudience        String?
+  contentTone           String? // professional, casual, technical, friendly
+  publishingFrequency   String? // daily, weekly, bi-weekly, monthly
+  preferredContentTypes String[] // guides, reviews, news, tutorials, case-studies, how-to
+  // 🆕 NEW: Multilanguage preferences
+  defaultLanguage       String?  @default("en") // User's preferred default language (backward compatibility)
+  supportedLanguages    String[] // Array of language codes user wants to support
+  // 🆕 NEW: Locale preferences
+  defaultLocale         String?  @default("en-US") // User's preferred default locale (e.g., "en-CA", "fr-CA", "en-US")
+
+  // 🆕 NEW: Link to complete website analysis
+  websiteAnalysis WebsiteAnalysis?
+
+  keywords                 Keywords[]
+  competitiveAdvantage     CompetitiveAdvantage[]
+  competitiors             Competitors[]
+  currentRanking           currentRanking[]
+  createdAt                DateTime                  @default(now())
+  updatedAt                DateTime                  @updatedAt
+  User                     User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId                   String                    @unique
+  Blog                     Blog[]
+  BlogLinks                SitemapUrls?
+  Backlinks                Backlinks[]
+  ExternalBacklinks        ExternalBacklink[]
+  ExternalBacklinkSummary  ExternalBacklinkSummary?
+  ExternalReferringDomains ExternalReferringDomain[]
+  ExternalBacklinkAnchors  ExternalBacklinkAnchor[]
+  BrandAnalysis            BrandAnalysis?
+  GuestPostCampaigns       GuestPostCampaign[]
+  BlogImages               BlogImage[]
+}
+
+// ============================================
+// Website Analysis Models - Complete LLM Output Structure
+// ============================================
+
+model WebsiteAnalysis {
+  id         String @id @default(uuid())
+  scrapedUrl String
+  domain     String
+  userId     String
+
+  // Relations
+  business      Business?      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId    String?        @unique
+  brandIdentity BrandIdentity?
+  design        Design?
+  techStack     TechStack?
+  coreServices  CoreServices?
+  recognition   Recognition?
+  seo           SEO?
+  sitemap       Sitemap?
+  contactInfo   ContactInfo?
+  socialMedia   SocialMedia[]
+  navigation    Navigation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Brand Identity
+model BrandIdentity {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  name     String
+  tagline  String?
+  platform String?
+  favicon  String?
+
+  logos BrandLogo[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BrandLogo {
+  id              String        @id @default(uuid())
+  brandIdentityId String
+  brandIdentity   BrandIdentity @relation(fields: [brandIdentityId], references: [id], onDelete: Cascade)
+
+  type String
+  url  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Design
+model Design {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  colors DesignColor[]
+  fonts  DesignFont[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DesignColor {
+  id       String @id @default(uuid())
+  designId String
+  design   Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  type   String
+  hex    String
+  source String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DesignFont {
+  id       String @id @default(uuid())
+  designId String
+  design   Design @relation(fields: [designId], references: [id], onDelete: Cascade)
+
+  type   String
+  family String?
+  weight String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Tech Stack
+model TechStack {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  frontend   String[]
+  backend    String[]
+  database   String[]
+  automation String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Core Services
+model CoreServices {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  topLevel      String[]
+  subOfferings  String[]
+  industryFocus String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Recognition
+model Recognition {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  awards       String[]
+  partnerships String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// SEO
+model SEO {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  title              String?
+  metaDescription    String?
+  canonicalUrl       String?
+  targetKeywords     String[]
+  openGraph          Json? // Store as JSON object
+  twitterCard        Json? // Store as JSON object
+  schema             Json? // Store as JSON array
+  analytics_tracking String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Sitemap
+model Sitemap {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  url  String?
+  note String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Contact Info
+model ContactInfo {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String          @unique
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  phone      String?
+  email      String?
+  contactUrl String?
+  bookingUrl String?
+  hours      String[]
+
+  locations ContactLocation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ContactLocation {
+  id            String      @id @default(uuid())
+  contactInfoId String
+  contactInfo   ContactInfo @relation(fields: [contactInfoId], references: [id], onDelete: Cascade)
+
+  type    String
+  address String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Social Media
+model SocialMedia {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  name String
+  url  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Navigation
+model Navigation {
+  id                String          @id @default(uuid())
+  websiteAnalysisId String
+  websiteAnalysis   WebsiteAnalysis @relation(fields: [websiteAnalysisId], references: [id], onDelete: Cascade)
+
+  text String
+  url  String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum ConnectionPlatform {
+  WORDPRESS
+  WEBFLOW
+  SHOPIFY
+  FRAMER
+  CUSTOM_API
+  WIX
+  REDDIT
+  MEDIUM
+}
+
+enum PublishAs {
+  DRAFT
+  PUBLISH
+}
+
+enum PublishStatus {
+  PENDING
+  PUBLISHING
+  PUBLISHED
+  FAILED
+  UPDATED
+}
+
+model PublishConsole {
+  id                 String             @id @default(uuid())
+  autoPublish        Boolean            @default(true)
+  connectionPlatform ConnectionPlatform
+  publishAs          PublishAs
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+// ============================================
+// WordPress OAuth Token Model
+// ============================================
+
+model WordPressOAuthToken {
+  id               String @id @default(uuid())
+  userId           String // Database User ID
+  wordpressSiteUrl String // WordPress site URL
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenExpiresAt DateTime?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  // Plugin metadata
+  pluginVersion    String?
+  wordpressVersion String?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId, wordpressSiteUrl])
+  @@index([userId])
+  @@index([wordpressSiteUrl])
+  @@index([isActive])
+}
+
+// ============================================
+// Shopify OAuth Token Model
+// ============================================
+
+model ShopifyOAuthToken {
+  id         String @id @default(uuid())
+  userId     String // Database User ID
+  shopDomain String // shop.myshopify.com
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenExpiresAt DateTime?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  // App metadata
+  shopName  String?
+  shopEmail String?
+  planName  String?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId, shopDomain])
+  @@index([userId])
+  @@index([shopDomain])
+  @@index([isActive])
+}
+
+// ============================================
+// Webflow OAuth Token Model
+// ============================================
+
+model WebflowOAuthToken {
+  id     String @id @default(uuid())
+  userId String // Database User ID
+  siteId String // Webflow Site ID
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenExpiresAt DateTime?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  // Site metadata
+  siteName String?
+  siteUrl  String?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId, siteId])
+  @@index([userId])
+  @@index([siteId])
+  @@index([isActive])
+}
+
+// ============================================
+// Wix OAuth Token Model
+// ============================================
+
+model WixOAuthToken {
+  id        String @id @default(uuid())
+  userId    String // Database User ID
+  wixSiteId String // Wix Site ID
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenExpiresAt DateTime?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  // Site metadata
+  siteName String?
+  siteUrl  String?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId, wixSiteId])
+  @@index([userId])
+  @@index([wixSiteId])
+  @@index([isActive])
+}
+
+// ============================================
+// Reddit OAuth Token Model
+// ============================================
+
+model RedditOAuthToken {
+  id     String @id @default(uuid())
+  userId String // Database User ID
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenType      String    @default("bearer")
+  tokenExpiresAt DateTime?
+  scope          String? // Reddit OAuth scopes
+
+  // Reddit user info
+  redditUsername String?
+  redditUserId   String?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId])
+  @@index([userId])
+  @@index([isActive])
+}
+
+// ============================================
+// Medium OAuth Token Model
+// ============================================
+
+model MediumOAuthToken {
+  id     String @id @default(uuid())
+  userId String // Database User ID
+
+  // OAuth tokens (encrypted)
+  accessToken    String    @db.Text
+  refreshToken   String?   @db.Text
+  tokenType      String    @default("bearer")
+  tokenExpiresAt DateTime?
+
+  // Medium user info
+  mediumUserId   String?
+  mediumUsername String?
+
+  // Connection info
+  isActive    Boolean   @default(true)
+  connectedAt DateTime  @default(now())
+  lastUsedAt  DateTime?
+
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  PublishingIntegration PublishingIntegration[]
+
+  @@unique([userId])
+  @@index([userId])
+  @@index([isActive])
+}
+
+model PublishingIntegration {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation("PublishingIntegrations", fields: [userId], references: [id], onDelete: Cascade)
+
+  platform    ConnectionPlatform
+  isActive    Boolean            @default(true)
+  autoPublish Boolean            @default(false)
+  publishAs   PublishAs          @default(PUBLISH)
+
+  // WordPress (backward compatibility - REST API)
+  wordpressUrl      String?
+  wordpressUsername String?
+  wordpressPassword String? @db.VarChar(500)
+
+  // WordPress Plugin OAuth (NEW)
+  wordpressConnectionMethod String?              @default("REST_API") // "REST_API" | "PLUGIN"
+  wordpressOAuthTokenId     String? // Reference to WordPressOAuthToken
+  wordpressOAuthToken       WordPressOAuthToken? @relation(fields: [wordpressOAuthTokenId], references: [id], onDelete: SetNull)
+
+  // WordPress Integration Key (NEW)
+  wordpressIntegrationKey           String?   @unique // Unique key for plugin authentication
+  wordpressIntegrationKeyCreatedAt  DateTime? // When key was generated
+  wordpressIntegrationKeyLastUsedAt DateTime? // Last time key was used
+
+  // Webflow (backward compatibility - API Key)
+  webflowSiteId       String?
+  webflowApiKey       String? @db.VarChar(500)
+  webflowCollectionId String?
+
+  // Webflow OAuth (NEW)
+  webflowConnectionMethod String?            @default("API_KEY") // "API_KEY" | "OAUTH"
+  webflowOAuthTokenId     String? // Reference to WebflowOAuthToken
+  webflowOAuthToken       WebflowOAuthToken? @relation(fields: [webflowOAuthTokenId], references: [id], onDelete: SetNull)
+
+  // Shopify (backward compatibility - API Key)
+  shopifyShopDomain  String?
+  shopifyAccessToken String? @db.VarChar(500)
+  shopifyApiVersion  String? @default("2024-01")
+  shopifyBlogId      String?
+
+  // Shopify App OAuth (NEW)
+  shopifyConnectionMethod String?            @default("API_KEY") // "API_KEY" | "OAUTH"
+  shopifyOAuthTokenId     String? // Reference to ShopifyOAuthToken
+  shopifyOAuthToken       ShopifyOAuthToken? @relation(fields: [shopifyOAuthTokenId], references: [id], onDelete: SetNull)
+
+  // Framer
+  framerProjectId      String?
+  framerApiKey         String? @db.VarChar(500)
+  framerCollectionName String?
+
+  // Custom API
+  customApiUrl             String?
+  customApiKey             String? @db.VarChar(500)
+  customApiSecret          String? @db.VarChar(500)
+  customApiMethod          String? @default("POST")
+  customApiAuthType        String? @default("bearer")
+  customApiHeaders         Json?
+  customApiPayloadMapping  Json?
+  customApiResponseMapping Json?
+
+  // Wix OAuth (Wix requires OAuth 2.0)
+  wixSiteId           String?
+  wixConnectionMethod String?        @default("OAUTH") // "OAUTH" only (Wix requires OAuth)
+  wixOAuthTokenId     String? // Reference to WixOAuthToken
+  wixOAuthToken       WixOAuthToken? @relation(fields: [wixOAuthTokenId], references: [id], onDelete: SetNull)
+  wixCollectionId     String? // Wix collection ID for blog posts
+
+  // Reddit OAuth
+  redditOAuthTokenId String? // Reference to RedditOAuthToken
+  redditOAuthToken   RedditOAuthToken? @relation(fields: [redditOAuthTokenId], references: [id], onDelete: SetNull)
+  redditSubreddit    String? // Target subreddit for posts
+
+  // Medium OAuth
+  mediumOAuthTokenId  String? // Reference to MediumOAuthToken
+  mediumOAuthToken    MediumOAuthToken? @relation(fields: [mediumOAuthTokenId], references: [id], onDelete: SetNull)
+  mediumPublicationId String? // Optional: publish to a Medium publication
+
+  connectionName String?
+  lastSyncAt     DateTime?
+  lastError      String?
+  lastErrorAt    DateTime?
+  errorCount     Int       @default(0)
+  isVerified     Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  publishedBlogs PublishedBlog[]
+
+  @@unique([userId, platform])
+  @@index([userId])
+  @@index([platform])
+}
+
+model PublishedBlog {
+  id            String                @id @default(uuid())
+  blogId        String
+  blog          Blog                  @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  integrationId String
+  integration   PublishingIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+  platform        ConnectionPlatform
+  externalPostId  String?
+  externalPostUrl String?
+
+  status        PublishStatus @default(PENDING)
+  publishStatus String?
+
+  publishedAt  DateTime?
+  lastSyncedAt DateTime?
+  lastError    String?
+  retryCount   Int       @default(0)
+
+  platformResponse Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([blogId, integrationId])
+  @@index([blogId])
+  @@index([platform])
+  @@index([status])
+}
+
+enum STATUS {
+  DRAFT
+  PUBLISH
+}
+
+model CustomField {
+  id           String   @id @default(uuid())
+  reading_time String
+  rating       Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  Blog         Blog[]
+}
+
+model Meta {
+  id              String   @id @default(uuid())
+  seo_title       String
+  seo_description String
+  focus_keyword   String
+  keywords        String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  Blog Blog[]
+}
+
+model Blog {
+  id              String   @id @default(uuid())
+  title           String
+  slug            String
+  status          STATUS   @default(DRAFT)
+  content         String
+  excerpt         String
+  categories      String[]
+  tags            String[]
+  featured_media  String
+  blogPublishTime String
+  blogPublishDate String
+  seoScore        Int? // SEO score (0-100) calculated on frontend
+  analytics       Json? // LLM-generated analytics: content quality, ranking potential, conversion potential, external links count
+
+  meta                 Meta                  @relation(fields: [metaId], references: [id], onDelete: Cascade)
+  customField          CustomField           @relation(fields: [customFieldId], references: [id], onDelete: Cascade)
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  business             Business              @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  metaId               String                @unique
+  customFieldId        String                @unique
+  userId               String
+  businessId           String
+  Plan                 Plan[]
+  GeneratedImages      GeneratedImage[]
+  publishedBlogs       PublishedBlog[]
+  guestPostSubmissions GuestPostSubmission[]
+}
+
+model SitemapUrls {
+  id         String   @id @default(uuid())
+  urls       String[]
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  businessId String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String   @unique
+  createdAt  DateTime @default(now())
+  udpatedAt  DateTime @updatedAt
+}
+
+model Plan {
+  id                  String    @id @default(uuid())
+  keyword             String
+  keywordInstructions String?
+  publishDate         String
+  publishTime         String
+  keywordDiffculty    String
+  keywordSearchVolume String
+  blog                Blog?     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  blogId              String?
+  userId              String
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  deletedAt           DateTime?
+
+  // Enhanced keyword tracking fields
+  isUsed          Boolean   @default(false)
+  usedAt          DateTime?
+  similarityScore Float? // Optional: similarity with other keywords
+  keywordCategory String? // Optional: categorize keywords (e.g., "informational", "commercial", "local")
+  keywordIntent   String? // Optional: search intent (e.g., "informational", "navigational", "transactional")
+
+  // DataForSEO real-time keyword data
+  keywordCpc              Float? // Cost per click in USD
+  keywordCompetition      Float? // Competition level (0.00-1.00)
+  keywordTrend            Json? // Trend data (monthly search volume over time)
+  keywordMonthlySearches  Int? // Current monthly search volume
+  keywordClicks           Int? // Estimated monthly clicks
+  keywordImpressions      Int? // Estimated monthly impressions
+  keywordCTR              Float? // Click-through rate
+  keywordLowTopOfPageBid  Float? // Low top of page bid (USD)
+  keywordHighTopOfPageBid Float? // High top of page bid (USD)
+  keywordDataUpdatedAt    DateTime? // When DataForSEO data was last fetched
+}
+
+model WordPressintegration {
+  id           String   @id @default(uuid())
+  websiteUrl   String
+  username     String
+  app_password String   @db.VarChar(500) // Increased size for encrypted data
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String   @unique
+}
+
+model GoogleMyBusiness {
+  id     String @id @default(uuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // OAuth tokens
+  accessToken  String   @db.Text
+  refreshToken String   @db.Text
+  tokenExpiry  DateTime
+
+  // Business profile info
+  accountId       String? // GMB account ID
+  locationId      String? // GMB location ID
+  businessName    String?
+  businessAddress String?
+  businessPhone   String?
+  businessWebsite String?
+
+  // Status
+  isActive   Boolean   @default(true)
+  lastSyncAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  gmbPosts   GMBPost[]
+  gmbReviews GMBReview[]
+}
+
+model GMBPost {
+  id               String           @id @default(uuid())
+  gmbId            String
+  googleMyBusiness GoogleMyBusiness @relation(fields: [gmbId], references: [id], onDelete: Cascade)
+
+  // Post content
+  postId       String? // GMB post ID
+  postType     String // "UPDATE", "EVENT", "OFFER", "PRODUCT"
+  title        String?
+  summary      String?
+  callToAction String?
+  mediaUrls    String[] // Image/video URLs
+
+  // Status
+  status      String    @default("DRAFT") // DRAFT, PUBLISHED, FAILED
+  publishedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GMBReview {
+  id               String           @id @default(uuid())
+  gmbId            String
+  googleMyBusiness GoogleMyBusiness @relation(fields: [gmbId], references: [id], onDelete: Cascade)
+
+  // Review details
+  reviewId      String   @unique // GMB review ID
+  reviewerName  String
+  reviewerPhoto String?
+  rating        Int // 1-5 stars
+  comment       String?
+  reviewDate    DateTime
+
+  // Response
+  response     String?
+  responseDate DateTime?
+  isResponded  Boolean   @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Backlinks {
+  id                 String   @id @default(uuid())
+  sourceBlogUrl      String
+  sourceBusinessId   String
+  referredBlogUrl    String
+  referredBusinessId String
+  business           Business @relation(fields: [referredBusinessId], references: [id], onDelete: Cascade)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+// ============================================
+// External Backlinks Models - DataForSEO Integration
+// ============================================
+
+model ExternalBacklink {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  // Target information
+  targetUrl    String // URL being analyzed
+  targetDomain String // Domain being analyzed
+
+  // Source information (from DataForSEO)
+  sourceUrl        String // URL where backlink is found
+  sourceDomain     String // Domain where backlink originates
+  sourceDomainRank Int? // Domain authority/rank
+  sourceDomainType String? // "root_domain", "subdomain", etc.
+
+  // Link attributes
+  anchorText   String? // Anchor text used
+  anchorType   String? // "exact", "partial", "branded", "generic"
+  linkType     String? // "dofollow", "nofollow", "sponsored", "ugc"
+  linkPosition String? // "footer", "header", "content", "sidebar"
+
+  // Quality metrics
+  domainAuthority Float? // Domain authority score (0-100)
+  pageAuthority   Float? // Page authority score (0-100)
+  spamScore       Float? // Spam score (0-100, lower is better)
+  trustScore      Float? // Trust score
+  citationFlow    Float? // Citation flow metric
+  trustFlow       Float? // Trust flow metric
+
+  // DataForSEO metadata
+  backlinkId String? // DataForSEO backlink ID
+  firstSeen  DateTime? // When backlink was first discovered
+  lastSeen   DateTime? // When backlink was last seen
+  lostAt     DateTime? // When backlink was lost (if applicable)
+  isLost     Boolean   @default(false)
+
+  // Status
+  status      String  @default("active") // "active", "lost", "new", "reviewed"
+  isReviewed  Boolean @default(false)
+  reviewNotes String?
+
+  // Timestamps
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  lastSyncedAt DateTime? // Last time synced from DataForSEO
+
+  @@unique([businessId, sourceUrl, targetUrl])
+  @@index([businessId])
+  @@index([targetDomain])
+  @@index([sourceDomain])
+  @@index([status])
+  @@index([isLost])
+  @@index([targetUrl])
+  @@index([sourceUrl])
+}
+
+model ExternalBacklinkSummary {
+  id         String   @id @default(uuid())
+  businessId String   @unique
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  // Overall metrics
+  totalBacklinks        Int @default(0)
+  totalReferringDomains Int @default(0)
+  totalReferringIps     Int @default(0)
+
+  // Quality distribution
+  dofollowBacklinks  Int @default(0)
+  nofollowBacklinks  Int @default(0)
+  sponsoredBacklinks Int @default(0)
+  ugcBacklinks       Int @default(0)
+
+  // Authority metrics
+  averageDomainAuthority Float?
+  averagePageAuthority   Float?
+  averageSpamScore       Float?
+  averageTrustScore      Float?
+
+  // Growth metrics
+  newBacklinksThisMonth  Int    @default(0)
+  lostBacklinksThisMonth Int    @default(0)
+  growthRate             Float? // Percentage growth
+
+  // Last sync
+  lastSyncedAt DateTime?
+  syncStatus   String    @default("pending") // "pending", "syncing", "completed", "failed"
+  syncError    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ExternalReferringDomain {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  domain          String
+  domainAuthority Float?
+  domainRank      Int?
+  domainType      String? // "root_domain", "subdomain"
+
+  // Backlink counts
+  totalBacklinks    Int @default(0)
+  dofollowBacklinks Int @default(0)
+  nofollowBacklinks Int @default(0)
+
+  // Quality scores
+  spamScore    Float?
+  trustScore   Float?
+  citationFlow Float?
+  trustFlow    Float?
+
+  // First/last seen
+  firstSeen DateTime?
+  lastSeen  DateTime?
+
+  // DataForSEO metadata
+  domainId String? // DataForSEO domain ID
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, domain])
+  @@index([businessId])
+  @@index([domain])
+}
+
+model ExternalBacklinkAnchor {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  anchorText String
+  anchorType String? // "exact", "partial", "branded", "generic"
+
+  // Occurrences
+  occurrenceCount       Int @default(0)
+  referringDomainsCount Int @default(0)
+
+  // Quality indicators
+  averageDomainAuthority Float?
+  averagePageAuthority   Float?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([businessId, anchorText])
+  @@index([businessId])
+  @@index([anchorText])
+}
+
+model BrandAnalysis {
+  id         String   @id @default(uuid())
+  businessId String   @unique
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  primaryColors   String[]
+  secondaryColors String[]
+  fontFamily      String?
+
+  // Logo information
+  logoUrl     String?
+  logoAltText String?
+  faviconUrl  String?
+
+  referenceImageUrl String?
+  lastAnalyzed      DateTime @default(now())
+  analysisVersion   String   @default("3.0")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GeneratedImage {
+  id     String  @id @default(uuid())
+  blogId String?
+  blog   Blog?   @relation(fields: [blogId], references: [id], onDelete: Cascade)
+
+  imageUrl    String
+  imageType   String
+  prompt      String
+  brandData   Json
+  generatedAt DateTime @default(now())
+  isActive    Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model BlogImage {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  imageUrl    String
+  imageAlt    String?
+  blogUrl     String?
+  blogTitle   String?
+  imageType   String?
+  width       Int?
+  height      Int?
+  isSelected  Boolean  @default(false)
+  source      String   @default("scraped") // "scraped" | "manual"
+  uploadedBy  String?  // userId who uploaded (for manual uploads)
+  extractedAt DateTime @default(now())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([businessId])
+  @@index([isSelected])
+  @@index([blogUrl])
+  @@index([source])
+}
+
+// ============================================
+// Guest Posting Models
+// ============================================
+
+model GuestPostPublisher {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Publisher Info
+  name       String
+  websiteUrl String
+  domain     String
+  niche      String? // e.g., "SEO", "Marketing", "Tech"
+
+  // Metrics (from DataForSEO or manual entry)
+  domainAuthority Int? // DA score (0-100)
+  domainRank      Int? // DR score
+  monthlyTraffic  Int? // Estimated monthly visitors
+  spamScore       Int? // 0-100 (lower is better)
+
+  // Contact Info
+  contactEmail         String?
+  contactName          String?
+  submissionGuidelines String?  @db.Text
+  acceptedFormats      String[] // ["HTML", "Markdown", "Word"]
+
+  // Guest Post Requirements
+  minWordCount     Int? // Minimum words required
+  maxWordCount     Int? // Maximum words allowed
+  requiresPayment  Boolean  @default(false)
+  priceRange       String? // e.g., "$50-$150"
+  acceptsLinks     Boolean  @default(true)
+  maxLinksPerPost  Int? // Maximum backlinks allowed
+  linkTypesAllowed String[] // ["dofollow", "nofollow", "sponsored"]
+
+  // Status
+  isActive       Boolean   @default(true)
+  responseTime   String? // e.g., "2-3 days", "1 week"
+  acceptanceRate Float? // 0-1 (percentage)
+  isSuggested    Boolean   @default(false) // Whether this is a new suggestion from auto-discovery
+  suggestedAt    DateTime? // When this publisher was suggested to the user
+
+  // Metadata
+  source        String  @default("MANUAL") // "MANUAL" | "MARKETPLACE" | "COMPETITOR_ANALYSIS" | "REDDIT" | "MEDIUM" | "AI_DISCOVERED"
+  marketplaceId String? // ID from marketplace API
+  notes         String? @db.Text
+
+  // Discovery Metadata
+  discoveryMetadata     Json? // Store discovery source data (Reddit post, Medium publication, etc.)
+  aiConfidenceScore     Float? // 0-1 score from AI analysis
+  aiExtractedGuidelines String?   @db.Text // Guidelines extracted by AI
+  lastDiscoveredAt      DateTime? // When this publisher was discovered
+  isVerified            Boolean   @default(false) // Whether publisher has been verified
+  verificationMethod    String? // "AI" | "MANUAL" | "SCRAPED"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  campaigns   GuestPostCampaign[]
+  submissions GuestPostSubmission[]
+
+  @@unique([userId, websiteUrl])
+  @@index([userId])
+  @@index([domain])
+  @@index([niche])
+  @@index([isActive])
+  @@index([domainAuthority])
+}
+
+model GuestPostCampaign {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  // Campaign Info
+  name           String // e.g., "Q1 2025 SEO Guest Posting"
+  description    String?  @db.Text
+  targetKeywords String[] // Keywords to target in guest posts
+
+  // Campaign Settings
+  targetNiche        String? // Target niche/industry
+  minDomainAuthority Int? // Minimum DA filter
+  maxBudget          Float? // Maximum budget per post
+  targetLinks        Int     @default(10) // Target number of links
+
+  // Status
+  status    String    @default("DRAFT") // "DRAFT" | "ACTIVE" | "PAUSED" | "COMPLETED"
+  startDate DateTime?
+  endDate   DateTime?
+
+  // Metrics (auto-calculated)
+  totalPublishers Int @default(0)
+  submissionsSent Int @default(0)
+  accepted        Int @default(0)
+  published       Int @default(0)
+  rejected        Int @default(0)
+
+  // Budget Tracking
+  totalSpent Float @default(0)
+
+  // Automation Settings
+  autoCreateSubmissions Boolean @default(false) // Auto-create submissions for matched publishers
+  autoGeneratePitch     Boolean @default(false) // Auto-generate pitch emails
+  autoSendPitch         Boolean @default(false) // Auto-send pitch emails after generation
+  autoApprovePublishers Boolean @default(false) // Auto-approve suggested publishers
+
+  // Automation Schedule
+  autoPitchDelayHours  Int? @default(0) // Delay before auto-sending pitch (0 = immediate)
+  maxSubmissionsPerDay Int? @default(5) // Max submissions to create per day
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  publishers  GuestPostPublisher[]
+  submissions GuestPostSubmission[]
+
+  @@index([userId])
+  @@index([businessId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model GuestPostSubmission {
+  id          String             @id @default(uuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaignId  String?
+  campaign    GuestPostCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  publisherId String
+  publisher   GuestPostPublisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+  blogId      String? // Link to generated blog if applicable
+  blog        Blog?              @relation(fields: [blogId], references: [id], onDelete: SetNull)
+
+  // Submission Details
+  title         String
+  proposedTopic String? @db.Text
+  pitchEmail    String? @db.Text
+  customContent String? @db.Text // If different from blog
+
+  // Status Tracking
+  status          String    @default("DRAFT") // "DRAFT" | "PITCHED" | "ACCEPTED" | "REJECTED" | "PUBLISHED" | "EXPIRED"
+  pitchSentAt     DateTime?
+  respondedAt     DateTime?
+  acceptedAt      DateTime?
+  publishedAt     DateTime?
+  rejectedAt      DateTime?
+  rejectionReason String?   @db.Text
+
+  // Email Tracking
+  emailSentAt       DateTime?
+  emailId           String? // Resend email ID
+  emailOpenedAt     DateTime?
+  emailClickedAt    DateTime?
+  emailRepliedAt    DateTime?
+  emailReplyContent String?   @db.Text
+  emailTrackingId   String? // For webhook matching
+
+  // Automation
+  autoGeneratedPitch Boolean   @default(false)
+  lastCheckedAt      DateTime? // For published post checking
+
+  // Published Post Info
+  publishedUrl      String?
+  publishedTitle    String?
+  backlinksReceived String[] // URLs of backlinks received
+
+  // Cost
+  cost     Float?
+  currency String? @default("USD")
+
+  // Notes
+  internalNotes String? @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([campaignId])
+  @@index([publisherId])
+  @@index([status])
+  @@index([blogId])
+  @@index([publishedAt])
+  @@index([emailSentAt])
+  @@index([emailRepliedAt])
+  @@index([status, emailSentAt])
+  @@index([status, emailRepliedAt])
+}

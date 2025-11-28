@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Blog" ALTER COLUMN "blogPublishDate" SET DATA TYPE TEXT,
+ALTER COLUMN "blogPublishTime" SET DATA TYPE TEXT;
